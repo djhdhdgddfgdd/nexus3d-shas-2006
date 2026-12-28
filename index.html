@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="icon" href="data:," />
+    <title>شاص 2006 — جبل حبشي بني بكاري (فيزياء 4WD + زجاج كامل + صوت حقيقي)</title>
+    <style>
+      :root {
+        --panel: rgba(15, 19, 26, 0.86);
+        --border: rgba(255, 255, 255, 0.14);
+        --text: #eef2f7;
+        --muted: #a2b0c2;
+        --accent: #76ab5c;
+        --danger: #d95c4b;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+      html, body, #app {
+        width: 100%; height: 100%; overflow: hidden;
+        background: #6c8aa6; color: var(--text);
+        font-family: "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+        user-select: none;
+      }
+      canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+      .hud-bar {
+        position: fixed; top: 10px; right: 10px; left: 10px; pointer-events: none;
+        display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; z-index: 20;
+      }
+      .card {
+        pointer-events: auto; background: var(--panel); border: 1px solid var(--border);
+        border-radius: 12px; padding: 8px 12px; backdrop-filter: blur(10px);
+      }
+      .title { font-size: 13px; font-weight: 700; }
+      .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+      .btn-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      button, select {
+        background: rgba(255, 255, 255, 0.08); color: var(--text); border: 1px solid var(--border);
+        border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: 12px; cursor: pointer;
+        transition: background 0.12s, border-color 0.12s;
+      }
+      button:hover { background: rgba(255, 255, 255, 0.16); }
+      button.active { background: rgba(118, 171, 92, 0.30); border-color: var(--accent); color: #eefbe6; }
+
+      /* Collapsible Settings Drawer */
+      #menu-drawer {
+        position: fixed; top: 62px; left: 10px; width: min(350px, calc(100vw - 20px));
+        max-height: calc(100vh - 130px); overflow-y: auto; z-index: 30;
+        background: rgba(14, 18, 24, 0.94); border: 1px solid var(--border);
+        border-radius: 14px; padding: 12px; backdrop-filter: blur(14px);
+        display: none; flex-direction: column; gap: 10px;
+      }
+      #menu-drawer.open { display: flex; }
+      .sec-lbl { font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+      .drawer-group { border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 9px; display: flex; flex-direction: column; gap: 6px; }
+      .slider-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+      .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+
+      /* Compact Telemetry Footer */
+      .hud-bottom {
+        position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 15;
+      }
+      .telemetry { display: flex; gap: 14px; font-size: 12px; padding: 6px 14px; }
+      .telemetry span { color: var(--muted); margin-left: 4px; }
+      .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+
+      /* On-Screen Mobile / Touch Steering Wheel & Pedals */
+      #touch-hud {
+        position: fixed; inset: 0; pointer-events: none; z-index: 18; display: none;
+      }
+      #touch-hud.visible { display: block; }
+
+      .wheel-pad {
+        position: fixed; bottom: 18px; left: 18px; width: 138px; height: 138px; pointer-events: auto; touch-action: none;
+        display: flex; align-items: center; justify-content: center;
+      }
+      #touch-wheel-svg {
+        width: 132px; height: 132px; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.55));
+        transition: transform 0.04s linear; cursor: grab;
+      }
+
+      .pedals-pad {
+        position: fixed; bottom: 18px; right: 18px; display: flex; align-items: flex-end; gap: 10px; pointer-events: auto; touch-action: none;
+      }
+      .pedal-btn {
+        border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(20,24,32,0.84);
+        color: #f4f7fb; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        box-shadow: inset 0 2px 6px rgba(255,255,255,0.08), 0 6px 14px rgba(0,0,0,0.45);
+      }
+      .pedal-gas { width: 64px; height: 112px; border-color: rgba(118,171,92,0.55); }
+      .pedal-brake { width: 64px; height: 82px; border-color: rgba(217,92,75,0.55); }
+      .pedal-aux { width: 52px; height: 52px; font-size: 12px; }
+      .pedal-btn.pressed { transform: scale(0.94) translateY(3px); background: rgba(118, 171, 92, 0.38); }
+      .pedal-brake.pressed { background: rgba(217, 92, 75, 0.42); }
+      .gear-rev { border-color: #e6a23c; background: rgba(230, 162, 60, 0.25); }
+    </style>
+    <script type="module" crossorigin src="./assets/index-BLQ_SrY-.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div class="hud-bar">
+      <div class="card">
+        <div class="title">تويوتا شاص 2006 — <span style="color:var(--accent)">جبل حبشي / بني بكاري</span></div>
+        <div class="sub" id="status-line">جارٍ تهيئة تضاريس بني بكاري ومحرّك الفيزياء...</div>
+      </div>
+
+      <div class="card btn-row">
+        <button id="toggle-menu">☰ القائمة والإعدادات</button>
+        <button id="quick-cab">طرف السكان (الداخلية)</button>
+        <button id="quick-drive" class="active">قيادة حرة 360°</button>
+        <button id="quick-panorama">🏔️ بانوراما المنطقة 3D</button>
+        <button id="quick-sound">🔊 صوت الشاص</button>
+      </div>
+    </div>
+
+    <!-- Collapsible Drawer Menu (Hidden by default, toggled via ☰ القائمة) -->
+    <div id="menu-drawer">
+      <div class="drawer-group">
+        <div class="sec-lbl">تنزيل زجاج الأبواب (القزاز يبدأ مغلقاً بالكامل)</div>
+        <div class="slider-row">
+          <span>باب السائق</span>
+          <input id="win-left-slider" type="range" min="0" max="100" value="0" />
+          <span class="mono" id="win-left-pct">0%</span>
+        </div>
+        <div class="slider-row">
+          <span>باب الراكب</span>
+          <input id="win-right-slider" type="range" min="0" max="100" value="0" />
+          <span class="mono" id="win-right-pct">0%</span>
+        </div>
+        <div class="btn-row">
+          <button id="win-both-toggle" style="flex:1">إنزال / رفع زجاج الأبواب معاً</button>
+        </div>
+      </div>
+
+      <div class="drawer-group">
+        <div class="sec-lbl">زوايا الكاميرا</div>
+        <div class="btn-row">
+          <button id="cam-cab">داخل الغمارة (طرف السكان)</button>
+          <button id="cam-chase">خلف الشاص (C)</button>
+          <button id="cam-3q">الواجهة TOYOTA</button>
+          <button id="cam-bed">الجلسة السوداء</button>
+        </div>
+      </div>
+
+      <div class="drawer-group">
+        <div class="sec-lbl">الخريطة والانتقال الجغرافي (14.6 × 8.1 كم)</div>
+        <div class="btn-row">
+          <button id="map-jabal" class="active">جبل حبشي الكامل 1:1</button>
+          <button id="map-flat">ساحة مستوية</button>
+        </div>
+        <select id="landmark-select" style="width:100%">
+          <option value="0">📍 انتقال إلى: بني بكاري · سوق الخميس (1108م)</option>
+        </select>
+        <div class="btn-row">
+          <select id="sound-profile" style="flex:1">
+            <option value="petrol">صوت شاص بنزين (4.5L 1FZ-FE حقيقي)</option>
+            <option value="diesel">صوت شاص ديزل (4.2L 1HZ حقيقي)</option>
+            <option value="mute">كتم الصوت</option>
+          </select>
+          <button id="btn-horn">📢 طاااط (H)</button>
+        </div>
+        <div class="btn-row">
+          <button id="toggle-touch-hud" style="flex:1">📱 إظهار / إخفاء مقود ودواسات الشاشة</button>
+          <button id="btn-reset">إعادة الشاص (R)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-lbl">نسخة المجسم</div>
+        <select id="model-select" style="width:100%">
+          <option value="./models/shas_v5_pro_modular_4k_draco.glb" selected>منظومة V5 الموحدة 4K (إسقاط 4096 + داخلية 2006 جلد + كراسي سوداء)</option>
+          <option value="./models/shas_v4_pro_modular_2k_draco.glb">منظومة V4 (TRELLIS.2 + Blender Pro)</option>
+          <option value="./models/shas_2006_pro_modular_2k_draco.glb">النسخة السريعة V3 (عجلات حقيقية + مقود متحرك + زجاج كامل)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Minimal Bottom Telemetry Pill -->
+    <div class="hud-bottom">
+      <div class="card telemetry">
+        <div><span>السرعة:</span><strong class="mono" id="tel-speed">0.0 km/h</strong></div>
+        <div><span>الارتفاع:</span><strong class="mono" id="tel-alt">1280 m</strong></div>
+        <div><span>التعليق:</span><strong class="mono" id="tel-susp">4/4 4x4</strong></div>
+        <div><span>الإطار:</span><strong class="mono" id="tel-fps">— fps</strong></div>
+      </div>
+    </div>
+
+    <!-- Interactive On-Screen Phone Steering Wheel & Pedals -->
+    <div id="touch-hud">
+      <div class="wheel-pad" id="touch-wheel-zone">
+        <svg id="touch-wheel-svg" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#181c22" stroke-width="11" />
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#505a68" stroke-width="2" />
+          <rect x="10" y="55" width="100" height="10" rx="4" fill="#2a313c" />
+          <rect x="55" y="60" width="10" height="48" rx="4" fill="#2a313c" />
+          <circle cx="60" cy="60" r="17" fill="#1d222b" stroke="#76ab5c" stroke-width="2.5" />
+          <text x="60" y="64" text-anchor="middle" fill="#dce5ef" font-size="9" font-weight="bold">SHAS</text>
+        </svg>
+      </div>
+
+      <div class="pedals-pad">
+        <button class="pedal-btn pedal-aux" id="t-horn">📢</button>
+        <button class="pedal-btn pedal-aux" id="t-gear">D</button>
+        <button class="pedal-btn pedal-brake" id="t-brake">فرامل<span style="font-size:10px;opacity:0.7">Brake</span></button>
+        <button class="pedal-btn pedal-gas" id="t-gas">بنزين<span style="font-size:10px;opacity:0.7">Gas</span></button>
+      </div>
+    </div>
+
+  </body>
+</html>
